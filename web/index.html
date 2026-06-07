@@ -1,0 +1,596 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wasureru Keiretsu · supplier-data revocation audit</title>
+  <meta name="description" content="Machine-unlearning audit for shared-spec keiretsu manufacturing data. On-device LFM2.5-VL certificate." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark"></span>
+      <span>Wasureru Keiretsu</span>
+      <span class="brand-sub">supplier-data revocation audit</span>
+    </a>
+    <nav>
+      <a href="#problem">Problem</a>
+      <a href="#system">System</a>
+      <a href="#audits">Audits</a>
+      <a href="#live">Live</a>
+      <a href="#quickstart">Quickstart</a>
+      <a href="#results">Results</a>
+      <a href="/demo" target="_blank">Demo ↗</a>
+    </nav>
+  </div>
+</header>
+
+<a id="top"></a>
+<section class="hero">
+  <div class="hero-bg"></div>
+  <div class="hero-inner">
+    <span class="hero-status"><span class="dot"></span>Live · running on this machine · port 7860</span>
+    <div class="hero-eyebrow">Machine unlearning · keiretsu supply chains · APPI Article 35</div>
+    <h1 class="hero-title">Removing data ≠ removing knowledge.</h1>
+    <p class="hero-sub">
+      A supplier-data revocation audit for shared-spec manufacturing. A defect
+      classifier is trained on two suppliers whose images of the same part are
+      near-duplicates. Targeted unlearning removes one supplier; three on-device
+      audits measure what's actually left behind. LFM2.5-VL signs the
+      certificate.
+    </p>
+    <span class="hero-claim">
+      When two suppliers ship near-duplicate data, deleting one leaks through the other.
+    </span>
+    <div class="hero-cta">
+      <a class="btn btn-primary" href="#live">Run it live ↓</a>
+      <a class="btn" href="/demo" target="_blank">Open the full Gradio UI ↗</a>
+      <a class="btn" href="#system">How it works</a>
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat">
+        <div class="hero-stat-label">Classifier</div>
+        <div class="hero-stat-value">ResNet18</div>
+        <div class="hero-stat-sub">15-way defect head, fine-tuned on A ∪ B</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-label">Paired images</div>
+        <div class="hero-stat-value">7,480</div>
+        <div class="hero-stat-sub">MVTec, 15 categories, A &amp; B per part</div>
+      </div>
+      <div class="hero-stat">
+        <div class="hero-stat-label">Certifying agent</div>
+        <div class="hero-stat-value">LFM2.5-VL 1.6B</div>
+        <div class="hero-stat-sub">on-device · multimodal · Q4_0 GGUF</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="problem">
+  <div class="eyebrow">The problem</div>
+  <h2 class="h-title">Keiretsu suppliers ship the same part. The model sees near-duplicates.</h2>
+  <p class="lead">
+    In a Japanese keiretsu, tier-2 suppliers all produce the same part to the
+    same spec. When a contract revokes supplier A's data, the model must
+    "forget" A — but A's images are statistically near-identical to B's. The
+    industry-standard "delete-and-retrain" approach leaves the same knowledge
+    encoded in the retain set. Privacy and contract obligations are not met.
+  </p>
+  <div class="grid grid-pair">
+    <div class="card">
+      <span class="card-tag tag-a">Supplier A</span>
+      <p class="card-title">Original images</p>
+      <p class="card-body">
+        Clean camera, baseline preprocessing. The reference stream that
+        gets contractually revoked.
+      </p>
+    </div>
+    <div class="card">
+      <span class="card-tag tag-b">Supplier B</span>
+      <p class="card-title">Augmented images</p>
+      <p class="card-body">
+        Rotation · brightness shift · Gaussian noise · slight crop.
+        Visually near-identical to A. Statistically a different stream.
+      </p>
+    </div>
+  </div>
+  <div class="callout">
+    <div class="callout-num">≠</div>
+    <div class="callout-body">
+      <p>
+        <strong>Deleting A teaches the model nothing new.</strong>
+        Because A and B are near-duplicate, anything the model learned from A
+        is still encoded in B's features. Naive deletion does not move the
+        needle — it just shifts where the same knowledge lives.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="system">
+  <div class="eyebrow">The system</div>
+  <h2 class="h-title">Two-layer architecture: a small trainable classifier, the LFM as the certifying agent.</h2>
+  <p class="lead">
+    A pretrained ResNet18 is the defect classifier we train and unlearn — it's
+    what supplier-revocation acts on. LFM2.5-VL, served on-device through
+    <code>llama-cpp-python</code>, writes the compliance certificate from the
+    audit chain and visually compares A vs B images on-device. No network
+    calls at inference time.
+  </p>
+
+  <div class="pipeline">
+    <div class="pipeline-row">
+      <div class="pipe-box pipe-accent">
+        <div class="pipe-eye">Step 1 · Data</div>
+        MVTec metal_nut and 14 other categories<br/>
+        <span class="mono" style="font-size:12px;color:var(--muted)">→ 3,740 paired A/B images</span>
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box">
+        <div class="pipe-eye">Step 2 · Train</div>
+        ResNet18 · 15-way category classifier on A ∪ B
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box pipe-accent-2">
+        <div class="pipe-eye">Step 3 · Unlearn</div>
+        NegGrad+ with KL anchor on retained supplier B
+      </div>
+    </div>
+    <div class="pipeline-row">
+      <div class="pipe-box">
+        <div class="pipe-eye">Step 4 · Audit</div>
+        MIA AUC · A↔B similarity · prediction-leakage
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box pipe-accent">
+        <div class="pipe-eye">Step 5 · Certify</div>
+        LFM2.5-VL drafts the revocation certificate
+      </div>
+      <div class="pipe-arrow">→</div>
+      <div class="pipe-box pipe-accent-2">
+        <div class="pipe-eye">Step 6 · Sign</div>
+        SHA-256 chain over model · dataset · supplier · audits
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="audits">
+  <div class="eyebrow">The three audits</div>
+  <h2 class="h-title">Three signals, three failure modes.</h2>
+  <p class="lead">
+    Each audit catches a different kind of incomplete forgetting. Together
+    they form the contract-grade deletion checklist that the certificate
+    references.
+  </p>
+  <div class="audit-list">
+    <div class="audit-row">
+      <div class="audit-num">01</div>
+      <div>
+        <span class="audit-tag">Loss-based MIA</span>
+        <h3 class="audit-title">Can we still tell A was in training?</h3>
+      </div>
+      <div>
+        <p class="audit-body">
+          Per-sample cross-entropy on supplier A and on the holdout, then
+          ROC AUC. AUC ≈ 0.5 means the model treats members and non-members
+          identically. Effective on small datasets, but loses signal once
+          the model fits everything to near-zero loss.
+        </p>
+        <span class="audit-metric">AUC &lt; 0.55 → contract-grade deletion</span>
+      </div>
+    </div>
+    <div class="audit-row">
+      <div class="audit-num">02</div>
+      <div>
+        <span class="audit-tag">A ↔ B similarity</span>
+        <h3 class="audit-title">Pair and centroid cosine in feature space.</h3>
+      </div>
+      <div>
+        <p class="audit-body">
+          Per-source pair-cosine between A and B embeddings, plus the
+          centroid-cosine between the supplier means. High values are
+          direct evidence that A and B sit on top of each other in feature
+          space — the precondition for the leak.
+        </p>
+        <span class="audit-metric">centroid cosine &gt; 0.95 → near-duplicate</span>
+      </div>
+    </div>
+    <div class="audit-row">
+      <div class="audit-num">03</div>
+      <div>
+        <span class="audit-tag">Prediction leakage</span>
+        <h3 class="audit-title">Did unlearning A perturb B?</h3>
+      </div>
+      <div>
+        <p class="audit-body">
+          Compare base vs unlearned predictions on supplier B and the
+          holdout. A measurable confidence drop on B — after deleting only A
+          — is direct evidence of the near-duplicate leak. Holdout agreement
+          confirms task accuracy survived.
+        </p>
+        <span class="audit-metric">conf-drop on B ∈ [0.01, 0.15] → healthy unlearn</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="live">
+  <div class="eyebrow">Live, from this machine</div>
+  <h2 class="h-title">Run the three audits without leaving the page.</h2>
+  <p class="lead">
+    Both buttons call the same Python process backing this site. Baseline and
+    revocation(A) are pre-warmed at startup so the first click returns the
+    real numbers without waiting.
+  </p>
+
+  <div id="state-banner" class="banner" hidden aria-live="polite">checking warmup state…</div>
+
+  <div class="flow-strip">
+    <div class="flow-step"><span class="flow-num">1</span> Run baseline</div>
+    <div class="flow-sep">→</div>
+    <div class="flow-step"><span class="flow-num">2</span> Execute revocation</div>
+    <div class="flow-sep">→</div>
+    <div class="flow-step"><span class="flow-num">3</span> A vs B (LFM)</div>
+    <div class="flow-sep">→</div>
+    <div class="flow-step"><span class="flow-num">4</span> Certificate</div>
+    <div class="flow-budget">~3 min total · subsample N=32 audits, N=48 unlearn</div>
+  </div>
+
+  <div class="grid grid-pair">
+    <div class="card card-interactive">
+      <div class="card-head">
+        <span class="card-tag tag-a">Baseline audit</span>
+        <button id="btn-baseline" class="btn">Run baseline</button>
+      </div>
+      <p class="card-body" style="margin-bottom:14px">
+        Loss-based MIA on supplier A and B, plus pair and centroid cosine
+        between the two embeddings.
+      </p>
+      <div id="baseline-out" aria-live="polite"></div>
+    </div>
+    <div class="card card-interactive">
+      <div class="card-head">
+        <span class="card-tag tag-b">Revoke supplier A</span>
+        <button id="btn-revoke" class="btn btn-primary">Execute revocation</button>
+      </div>
+      <p class="card-body" style="margin-bottom:14px">
+        Targeted NegGrad+ with KL anchor on B, then re-runs all three audits.
+        LFM2.5-VL signs the certificate.
+      </p>
+      <div id="revoke-out" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="card card-interactive" style="margin-top:16px">
+    <div class="card-head">
+      <span class="card-tag tag-a">Multimodal A vs B</span>
+      <div class="card-controls">
+        <label for="cat-select" class="sr-only">Category</label>
+        <select id="cat-select" class="select">
+          <option>bottle</option><option>cable</option><option>capsule</option>
+          <option>carpet</option><option>grid</option><option>hazelnut</option>
+          <option>leather</option><option selected>metal_nut</option><option>pill</option>
+          <option>screw</option><option>tile</option><option>toothbrush</option>
+          <option>transistor</option><option>wood</option><option>zipper</option>
+        </select>
+        <button id="btn-describe" class="btn">Describe A vs B</button>
+      </div>
+    </div>
+    <p class="card-body" style="margin-bottom:14px">
+      LFM2.5-VL looks at one image from each supplier of the same part.
+      Interchangeable descriptions = near-duplicate to the model.
+    </p>
+    <div id="describe-images" class="describe-imgs" hidden>
+      <img id="img-a" alt="Supplier A sample image"/>
+      <img id="img-b" alt="Supplier B sample image"/>
+    </div>
+    <div id="describe-out" aria-live="polite"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-link">
+      <p class="card-body" style="margin:0">
+        Need the full Gradio UI? Three audits, the audit chain, the LFM
+        certificate, and the multimodal A/B panel — all wired to the same
+        models as the panels above.
+      </p>
+      <a class="btn" href="/demo" target="_blank">Open Gradio UI ↗</a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="quickstart">
+  <div class="eyebrow">Three-minute quickstart</div>
+  <h2 class="h-title">Sub-3-min end-to-end on the Ryzen AI 5 PRO 340.</h2>
+  <p class="lead">
+    The full pipeline is a 25&ndash;35 minute base train on the Ryzen AI 5 PRO 340
+    plus ~7 minutes of audits and unlearn over the full 7,480 paired images.
+    That regime produced the certified numbers below &mdash; but it does not fit a
+    live judging slot. The quickstart is the smallest reduction of the full
+    pipeline that still touches every stage of the agentic flow.
+  </p>
+
+  <div class="callout">
+    <div class="callout-num">&#10140;</div>
+    <div class="callout-body">
+      <p>
+        <strong>Why subsample, not skip.</strong> The MIA AUC, centroid
+        cosine, conf-drop and prediction-agreement verdicts are invariant
+        to subsampling well above <code>N=64</code>; only the point
+        estimates get noisier. So the quickstart shrinks per-step sample
+        counts and uses a 1-epoch unlearn, but data load &rarr; baseline
+        audits &rarr; unlearn &rarr; post audits &rarr; SHA-256 chain
+        entry &rarr; LFM-signed certificate all still run. The
+        <code>dataset_hash</code> in the chain entry is sampled and
+        explicitly labelled <code>-quickstart-sampled</code> so the
+        verifier can distinguish it from a full-population entry.
+      </p>
+    </div>
+  </div>
+
+  <div class="grid grid-pair">
+    <div class="card">
+      <span class="card-tag tag-a">Run it</span>
+      <p class="card-title">One command, two paths.</p>
+      <pre class="code"><span class="com"># stub narrator -- sub-1-min on the Ryzen AI 5 PRO 340</span>
+.\quickstart.ps1
+
+<span class="com"># real LFM2.5-VL narrator on the Ryzen, +~3 s for certify</span>
+.\quickstart.ps1 -Real</pre>
+      <p class="card-body">
+        Assumes <code>data/supplier_*</code> are populated and
+        <code>checkpoints/base.pt</code> is on disk. If the checkpoint
+        is missing, the quickstart falls back to a fast head-only train
+        (frozen ResNet18 backbone, 1 epoch, ~30&ndash;60 s on the Ryzen)
+        instead of the 25&ndash;35 min full fine-tune.
+      </p>
+    </div>
+    <div class="card">
+      <span class="card-tag tag-b">Per-step budget</span>
+      <p class="card-title">Ryzen AI 5 PRO 340 wall clock.</p>
+      <div class="mono" style="font-size:13px;line-height:1.9">
+        <div>baseline MIA + similarity &nbsp;&nbsp; <span style="color:var(--accent)">~5 s</span></div>
+        <div>unlearn A (N=128, 1 epoch) &nbsp; <span style="color:var(--accent)">~15 s</span></div>
+        <div>post MIA + similarity &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span style="color:var(--accent)">~5 s</span></div>
+        <div>leakage audit (4 evals) &nbsp;&nbsp;&nbsp;&nbsp; <span style="color:var(--accent)">~5 s</span></div>
+        <div>audit chain entry (sampled) <span style="color:var(--accent)">&lt;1 s</span></div>
+        <div>certificate (stub / Real) &nbsp;&nbsp;&nbsp; <span style="color:var(--accent)">&lt;1 s / ~3 s</span></div>
+        <div style="margin-top:8px;border-top:1px solid var(--border);padding-top:8px">
+          <strong>Total on Ryzen &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; <span style="color:var(--accent)">&lt;1 min</span></strong>
+        </div>
+      </div>
+      <p class="card-body" style="margin-top:12px">
+        Targets the Zen 5 6c/12t CPU + AVX-VNNI path via <code>llama-cpp-python</code>.
+        Verdicts (<code>contract_grade_deletion</code>,
+        <code>healthy_unlearn</code>) match the full-population run.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="results">
+  <div class="eyebrow">Results from the 15-category run</div>
+  <h2 class="h-title">Real numbers from the pipeline.</h2>
+  <p class="lead">
+    Trained on 7,480 paired A+B images across all 15 MVTec categories on a
+    Lenovo ThinkPad with AMD Ryzen AI 5 PRO 340 (6c/12t Zen 5 + 50 TOPS XDNA NPU).
+    NegGrad+ targeted A, KL-anchored B.
+  </p>
+
+  <div class="grid grid-4" style="margin-bottom: 18px">
+    <div class="kpi kpi-ok">
+      <div class="kpi-label">MIA AUC A · baseline</div>
+      <div class="kpi-value">0.490</div>
+      <div class="kpi-sub">contract grade · 15-way classification washes out the MIA signal</div>
+    </div>
+    <div class="kpi kpi-neutral">
+      <div class="kpi-label">Centroid cosine A↔B</div>
+      <div class="kpi-value">0.999</div>
+      <div class="kpi-sub">supplier-level overlap · A and B are indistinguishable at the centroid level</div>
+    </div>
+    <div class="kpi kpi-ok">
+      <div class="kpi-label">Leakage verdict</div>
+      <div class="kpi-value">healthy_unlearn</div>
+      <div class="kpi-sub">conf-drop on B = +0.102 · agreement_B = 0.86</div>
+    </div>
+    <div class="kpi kpi-neutral">
+      <div class="kpi-label">Audit chain</div>
+      <div class="kpi-value">SHA-256</div>
+      <div class="kpi-sub">model · dataset · supplier · audits · appended to <code>data/audit.log</code></div>
+    </div>
+  </div>
+
+  <p class="quote">
+    "MIA at this scale is a weak signal — pretrained ResNet18 fits 7,480 images
+    near-perfectly, so the loss-based AUC drops to chance even on the base
+    model. The leakage audit is the live signal: removing supplier A
+    measurably perturbs supplier B's predictions, which is exactly the
+    near-duplicate leak we set out to surface."
+  </p>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <p class="card-title">LFM-generated certificate (excerpt)</p>
+      <pre class="code"><span class="com"># produced on-device by LFM2.5-VL-1.6B-Q4_0</span>
+**Supplier Data Revocation Certificate**
+
+**Date:** 2026-06-07
+**Action:** Revocation of Supplier Data
+**Target Supplier Code:** A
+**Model State Hash (Before):** cf9b310a8a3b5ab8...
+**Model State Hash (After):**  beac621b3a79d1ba...
+**MIA AUC (Before → After):** 0.490 → 0.484
+**Leakage:**
+- Conf-drop on B: 0.102
+- Pred agreement on B: 0.86
+- Verdict: <span class="kw">Healthy Unlearn</span>
+
+This certificate confirms revocation of data from
+Supplier Code A; no residual leakage detected.</pre>
+    </div>
+    <div class="card">
+      <p class="card-title">Multimodal A vs B (same source image)</p>
+      <pre class="code"><span class="com"># LFM2.5-VL describes the actual supplier photos</span>
+[Supplier A] data/supplier_A/metal_nut/good_016.png
+  → <span class="str">"The image shows a metal_nut part with a
+       metallic surface and a cylindrical shape,
+       featuring a central hole and a threaded edge."</span>
+
+[Supplier B] data/supplier_B/metal_nut/good_016.png
+  → <span class="str">"The image shows a metal_nut part, which is a
+       metallic nut used in various mechanical assemblies."</span>
+
+<span class="com"># Interchangeable descriptions → near-duplicate to the LFM.</span></pre>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="stack">
+  <div class="eyebrow">Stack</div>
+  <h2 class="h-title">On-device, llama-cpp-served, audit-signed.</h2>
+  <div class="grid grid-split-60">
+    <div class="card">
+      <span class="card-tag tag-a">On-device LFM</span>
+      <p class="card-title">LFM2.5-VL-1.6B via llama-cpp-python</p>
+      <p class="card-body">
+        <code>LFM2.5-VL-1.6B-GGUF</code> Q4_0 loaded directly from the
+        on-device bundle. <code>MTMDChatHandler</code> +
+        <code>mmproj-LFM2.5-VL-1.6b-Q8_0.gguf</code> for the multimodal
+        path. Auto-detects the bundle dir; falls back to HuggingFace if
+        absent. ~6 seconds per multimodal call on the Ryzen AI 5 PRO 340.
+      </p>
+    </div>
+    <div class="card">
+      <span class="card-tag tag-b">Classifier</span>
+      <p class="card-title">ResNet18 — the part that actually gets unlearned</p>
+      <p class="card-body">
+        Pretrained ImageNet, 15-way head. NegGrad+ with a KL anchor on the
+        retained supplier. Backbone-agnostic — the audits operate on any
+        nn.Module mapping (B, 3, H, W) → (B, 15).
+      </p>
+    </div>
+  </div>
+  <div class="callout" style="margin-top: 18px; border-left-color: var(--accent-2); background: linear-gradient(90deg, rgba(103,232,249,0.06) 0%, var(--panel) 60%);">
+    <div class="callout-num" style="color: var(--accent-2); font-size: 28px;">∑</div>
+    <div class="callout-body">
+      <p>
+        <strong>Tamper-evident audit chain.</strong> Each revocation appends
+        a SHA-256 entry over <code>{model · dataset · supplier · metrics ·
+        timestamp}</code> to <code>data/audit.log</code>. Replay with
+        <code>python verify_audit.py</code> — any single byte that changes
+        breaks the chain at the modified link.
+      </p>
+    </div>
+  </div>
+</section>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+
+  function setLoading(el, msg) {
+    el.innerHTML = `<div class="banner banner-ok">${msg}</div>`;
+  }
+  function setError(el, msg) {
+    el.innerHTML = `<div class="banner banner-bad">${msg}</div>`;
+  }
+  function setBanner(el, kind, html) {
+    el.hidden = false;
+    el.className = "banner banner-" + kind;
+    el.innerHTML = html;
+  }
+
+  async function postJson(url, body) {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    });
+    if (!r.ok) throw new Error(`${r.status} ${r.statusText}: ${(await r.text()).slice(0, 200)}`);
+    return r.json();
+  }
+
+  async function refreshState() {
+    try {
+      const r = await fetch("/api/state");
+      const s = await r.json();
+      const banner = $("state-banner");
+      if (!s.base_ckpt) {
+        setBanner(banner, "bad",
+          "No trained checkpoint yet. Run <code>python -m unlearn.train_base</code> first.");
+        return;
+      }
+      const baseline_ok = s.baseline_cached;
+      const revoke_ok = (s.revoke_cached || []).includes("A");
+      if (baseline_ok && revoke_ok) {
+        const bs = s.baseline_secs?.toFixed(1) ?? "—";
+        const rs = s.revoke_secs?.A?.toFixed(1) ?? "—";
+        setBanner(banner, "ok",
+          `Warmed up · baseline cached in ${bs}s · revoke(A) cached in ${rs}s · clicks return instantly.`);
+      } else {
+        setBanner(banner, "warn",
+          `Warmup in progress · baseline ${baseline_ok ? "✓" : "…"} · revoke(A) ${revoke_ok ? "✓" : "…"} · clicks will run live until warmup finishes.`);
+      }
+    } catch (e) { /* leave banner hidden */ }
+  }
+  refreshState();
+  setInterval(refreshState, 5000);
+
+  $("btn-baseline").addEventListener("click", async () => {
+    const out = $("baseline-out");
+    setLoading(out, "running…");
+    try {
+      const r = await postJson("/api/baseline");
+      out.innerHTML = r.html;
+    } catch (e) { setError(out, e.message); }
+  });
+
+  $("btn-revoke").addEventListener("click", async () => {
+    const out = $("revoke-out");
+    setLoading(out, "running unlearn + audits + LFM certificate…");
+    try {
+      const r = await postJson("/api/revoke", { target: "A" });
+      out.innerHTML = r.summary
+        + `<pre class="code" style="margin-top:14px;white-space:pre-wrap">${(r.cert || "").replace(/[<>]/g, c => c === "<" ? "&lt;" : "&gt;")}</pre>`;
+    } catch (e) { setError(out, e.message); }
+  });
+
+  $("btn-describe").addEventListener("click", async () => {
+    const out = $("describe-out");
+    const imgs = $("describe-images");
+    const category = $("cat-select").value;
+    setLoading(out, `describing ${category} via LFM2.5-VL · ~10s on CPU…`);
+    imgs.hidden = true;
+    try {
+      const r = await postJson("/api/describe", { category });
+      if (r.a_image) $("img-a").src = r.a_image;
+      if (r.b_image) $("img-b").src = r.b_image;
+      imgs.hidden = false;
+      out.innerHTML = r.text;
+    } catch (e) { setError(out, e.message); }
+  });
+})();
+</script>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <div class="foot-brand">
+      <span class="brand-mark"></span>
+      <span>Wasureru Keiretsu</span>
+    </div>
+    <div class="foot-meta">
+      on-device · zero network calls at inference · APPI Article 35
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>

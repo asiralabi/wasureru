@@ -1,0 +1,64 @@
+# =============================================================================
+# Wasureru Keiretsu — fresh-laptop install
+# =============================================================================
+#
+# Non-pip prerequisites (install these FIRST):
+#   * Python 3.10, 3.11, or 3.12   (PyTorch + llama-cpp-python wheels available;
+#                                   3.13 / 3.14 not yet supported by torch 2.3-2.7)
+#   * Windows: Microsoft Visual C++ Redistributable 2015-2022 (x64)
+#              https://aka.ms/vs/17/release/vc_redist.x64.exe
+#              CMake + MSVC Build Tools only needed if pip can't find a prebuilt
+#              llama-cpp-python wheel for your Python version.
+#   * Linux:   build-essential, cmake (only if pip falls back to source build)
+#   * macOS:   Xcode Command Line Tools (xcode-select --install)
+#
+# Project assets that ship inside the folder (verify before first run):
+#   data/supplier_A/, data/supplier_B/, data/test_holdout/   (paired MVTec images)
+#   checkpoints/base.pt                                       (trained ResNet18)
+#   LiquidAI_LeapBundles_LFM2_5_VL_1_6B_GGUF_Q4_0/*.gguf      (LFM2.5-VL bundle)
+#   prompts/system.txt                                        (narrator prompt)
+#
+# -----------------------------------------------------------------------------
+# Quick setup — Windows PowerShell:
+#   python -m venv .venv
+#   .\.venv\Scripts\Activate.ps1
+#   python -m pip install --upgrade pip
+#   pip install -r requirements.txt
+#
+# Quick setup — Linux / macOS bash:
+#   python3 -m venv .venv
+#   source .venv/bin/activate
+#   pip install --upgrade pip
+#   pip install -r requirements.txt
+#
+# First run:
+#   python app.py            # web + Gradio UI -> http://127.0.0.1:7860
+#   python quickstart.py     # CLI end-to-end pipeline (~3 min on CPU)
+# =============================================================================
+
+# --- Web stack ----------------------------------------------------------------
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.7
+gradio>=4.44,<7
+
+# --- Deep learning (CPU wheels work; CUDA optional) --------------------------
+torch>=2.3,<3
+torchvision>=0.18
+
+# --- On-device LFM2.5-VL serving ---------------------------------------------
+llama-cpp-python>=0.3.2
+huggingface_hub>=0.24
+
+# --- Audit numerics ----------------------------------------------------------
+numpy>=1.26,<3
+scikit-learn>=1.3
+Pillow>=10
+tqdm>=4.66
+
+# --- Optional: slide-deck generator (`python generate_slides.py`) ------------
+# python-pptx>=0.6
+
+# --- Optional: headless screenshot smoke check (`python final_demo_check.py`)-
+# playwright>=1.45
+# # then run once: playwright install chromium
