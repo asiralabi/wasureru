@@ -1,0 +1,9 @@
+{
+  "backbone": "resnet18",
+  "model_hash": "f4155ca655226c0d1f3064586c8b5860ebe40093d1a4896712c7f3056928c40b",
+  "base_model_hash": "cf9b310a8a3b5ab8a70f6226823ef36783451966174860eb1791601cfdc802b5",
+  "target_supplier": "A",
+  "method": "NegGrad+ with KL anchor",
+  "epochs": 1,
+  "kl_weight": 4.0
+}

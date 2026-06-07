@@ -1,0 +1,15 @@
+{
+  "inference_type": "llama.cpp/image-to-text",
+  "schema_version": "1.0.0",
+  "load_time_parameters": {
+    "model": "./LFM2.5-VL-1.6B-Q4_0.gguf",
+    "multimodal_projector": "./mmproj-LFM2.5-VL-1.6b-Q8_0.gguf"
+  },
+  "generation_time_parameters": {
+    "sampling_parameters": {
+      "temperature": 0.1,
+      "min_p": 0.15,
+      "repetition_penalty": 1.05
+    }
+  }
+}

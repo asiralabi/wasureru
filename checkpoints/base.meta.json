@@ -1,0 +1,27 @@
+{
+  "backbone": "resnet18",
+  "model_hash": "cf9b310a8a3b5ab8a70f6226823ef36783451966174860eb1791601cfdc802b5",
+  "dataset_hash": "07b0d66ec07a973fa13504d9f7651801bd6eeda055bb40aed1920ad6b3eed9e0",
+  "classes": [
+    "bottle",
+    "cable",
+    "capsule",
+    "carpet",
+    "grid",
+    "hazelnut",
+    "leather",
+    "metal_nut",
+    "pill",
+    "screw",
+    "tile",
+    "toothbrush",
+    "transistor",
+    "wood",
+    "zipper"
+  ],
+  "trained_on": [
+    "supplier_A",
+    "supplier_B"
+  ],
+  "epochs": 5
+}
